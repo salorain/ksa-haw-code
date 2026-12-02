@@ -1,0 +1,69 @@
+# Configuration of the high-altitude wind assessment for Saudi Arabia.
+# All paths are relative to the folder from which the scripts are run.
+
+paths:
+  raw_dir: data/raw                 # monthly ERA5 downloads (deleted after extraction if delete_raw)
+  invariant_file: data/era5_invariant_ksa.nc
+  stats_dir: data/monthly_stats     # one file of running sums per month (keep these)
+  series_dir: data/series           # 3-hourly u, v, density at series_heights_m
+  cache_dir: data/cache             # compact caches built by the analysis scripts
+  out_dir: outputs                  # tables (CSV), fields (NetCDF), headline numbers (JSON), figures
+  ksa_border: boundaries/countries_ne10m.geojson      # Natural Earth 1:10 m (feature with iso == SAU)
+  ksa_regions: boundaries/ksa_regions_ne10m.geojson   # 13 administrative regions
+
+domain:
+  area: [32.75, 34.0, 15.75, 56.25]  # CDS order [north, west, south, east], 0.25 deg grid (69 x 90)
+  local_utc_offset_h: 3              # Arabia Standard Time
+
+period:
+  start: "2005-01"
+  end: "2024-12"
+
+era5:
+  hours: [0, 3, 6, 9, 12, 15, 18, 21]   # UTC, 3-hourly
+  pressure_levels: [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750,
+                    700, 650, 600, 550, 500, 450, 400, 350]
+  variables: [geopotential, temperature, relative_humidity,
+              u_component_of_wind, v_component_of_wind]
+  delete_raw_after_extraction: true
+
+analysis:
+  target_heights_m: [500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]
+  series_heights_m: [1000]          # 3-hourly series kept for timing, spells and portfolios
+  extrap_limit_m: 200               # maximum short extrapolation below the lowest level above ground
+  hist_bin_width: 0.5               # m s-1, wind-speed histogram (any power curve can be re-run later)
+  hist_max: 50.0                    # m s-1, last bin is open-ended
+  hours_per_year: 8760
+  reference_curve: ref
+  power_curves:                     # normalized airborne power curve: cut-in, rated, cut-out (m s-1)
+    ref:   {cut_in: 4, rated: 15, cut_out: 30}
+    ci3:   {cut_in: 3, rated: 15, cut_out: 30}
+    ci5:   {cut_in: 5, rated: 15, cut_out: 30}
+    vr12:  {cut_in: 4, rated: 12, cut_out: 30}
+    vr18:  {cut_in: 4, rated: 18, cut_out: 30}
+    co25:  {cut_in: 4, rated: 15, cut_out: 25}
+    co35:  {cut_in: 4, rated: 15, cut_out: 35}
+    alt_A: {cut_in: 3, rated: 12, cut_out: 25}
+    alt_B: {cut_in: 5, rated: 18, cut_out: 35}
+
+screening:
+  min_land_fraction: 0.5            # share of the cell inside the Kingdom, and ERA5 land-sea mask
+  operating_ceilings_m: [1000, 3000, 5000]
+  yield_targets_h: [1500, 2000, 2500, 3000]
+  summer_months: [6, 7, 8, 9]       # months of peak electricity demand
+
+ranking:
+  criteria:                         # name: [direction (+1 benefit, -1 cost), baseline weight]
+    yield_flh: [1, 0.40]
+    availability: [1, 0.15]
+    summer_share: [1, 0.15]
+    interannual_cov: [-1, 0.10]
+    terrain_sdor: [-1, 0.10]
+    dist_load_km: [-1, 0.10]
+  n_weight_draws: 5000
+  dirichlet_concentration: 30       # weights drawn near the baseline
+  seed: 20261115
+  n_candidates: 19
+  tiers: [5, 5, 9]
+  min_spacing_km: 75
+  portfolio_size: 10
