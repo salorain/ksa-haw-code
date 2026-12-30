@@ -1,8 +1,4 @@
-"""Step 6. Plain versions of the main figures from the tables and fields of steps 3-5.
-
-The journal figures were drawn with the same data and a more detailed layout
-(hillshading, region outlines, cities, scale bars); these versions are meant for
-checking and reuse.
+"""Step 6. Plain figures from the tables and fields of steps 3-5, for checking.
 
     python 06_figures.py       # writes outputs/figures/*.png
 """
@@ -42,7 +38,7 @@ def ksa_map(ax, field, title, **kw):
     return m
 
 
-# Figure 3: vertical profile of speed and yield
+# vertical profile of speed and yield
 p = T("profile_kingdom")
 fig, ax = plt.subplots(1, 2, figsize=(6.5, 3), sharey=True)
 ax[0].plot(p.mean_ws, p.height_m, "o-", c="k")
@@ -54,7 +50,7 @@ ax[1].set(xlabel="Annual full-load hours (h)")
 ax[1].legend(frameon=False)
 save(fig, "fig03_vertical_profile")
 
-# Figure 4: density-corrected FLH maps at the eight heights
+# density-corrected FLH maps at the eight heights
 v = F("vertical")
 fig, axs = plt.subplots(2, 4, figsize=(7.5, 4))
 for ax, h in zip(axs.ravel(), v.height.values):
@@ -62,7 +58,7 @@ for ax, h in zip(axs.ravel(), v.height.values):
 fig.colorbar(m, ax=axs, shrink=0.7, label="Density-corrected FLH (h)")
 save(fig, "fig04_flh_maps")
 
-# Figure 6: supply curves
+# supply curves
 ex = T("exceedance_curves")
 fig, ax = plt.subplots(1, 2, figsize=(6.5, 2.8), sharey=True)
 for a, var in zip(ax, ("nominal", "corrected")):
@@ -75,7 +71,7 @@ ax[0].set_ylabel("Share of Kingdom area (%)")
 ax[1].legend(frameon=False)
 save(fig, "fig06_supply_curves")
 
-# Figure 7: best yield <= 1,000 m and the lowest layer reaching 2,000 h and 3,000 h
+# best yield <= 1,000 m and the lowest layer reaching 2,000 h and 3,000 h
 fig, axs = plt.subplots(1, 3, figsize=(7.5, 2.6))
 m0 = ksa_map(axs[0], v["best_flh_cap1000"].values, "FLH, best layer <= 1,000 m", cmap="viridis")
 fig.colorbar(m0, ax=axs[0], shrink=0.7)
@@ -84,7 +80,7 @@ for a, t in zip(axs[1:], (2000, 3000)):
 fig.colorbar(m1, ax=axs[1:], shrink=0.7, label="m")
 save(fig, "fig07_required_altitude")
 
-# Figure 8a: month x local hour capacity factor at the series height
+# month x local hour capacity factor at the series height
 d = T(f"diurnal_month_hour_cf_{hs}m").set_index("month")
 fig, ax = plt.subplots(figsize=(3.5, 2.8))
 m = ax.pcolormesh(np.arange(d.shape[1]), d.index, 100 * d.values, shading="nearest", cmap="viridis")
@@ -93,7 +89,7 @@ ax.set(xlabel="Local hour", ylabel="Month")
 fig.colorbar(m, label="Capacity factor (%)")
 save(fig, "fig08a_diurnal")
 
-# Figure 9a: anomaly of the Kingdom-mean annual yield
+# anomaly of the Kingdom-mean annual yield
 a = T("annual_kingdom_flh_corrected").set_index("year")
 fig, ax = plt.subplots(figsize=(4.5, 2.6))
 for h in ("h500", "h1000", "h3000", "h5000"):
@@ -103,7 +99,7 @@ ax.set(ylabel="Anomaly of annual FLH (%)")
 ax.legend(frameon=False, ncol=2)
 save(fig, "fig09a_annual_anomaly")
 
-# Figure 10a,b: correlation against distance and portfolio duration curves
+# correlation against distance and portfolio duration curves
 c = T(f"correlation_vs_distance_{hs}m")
 du = T(f"portfolio_duration_curves_{hs}m")
 hj = json.load(open(cfg.out("headline_complementarity.json")))
@@ -120,7 +116,7 @@ ax[1].set(xlabel="Time exceeded (%)", ylabel="Aggregate output (% of rated)")
 ax[1].legend(frameon=False, fontsize=6)
 save(fig, "fig10_complementarity")
 
-# Figure 11a: candidate sites on the near-term yield
+# sites of the TOPSIS ranking on the near-term yield
 cand = T("candidates_multicriteria")
 fig, ax = plt.subplots(figsize=(4.5, 3.5))
 m = ksa_map(ax, v["best_flh_cap1000"].values, "Candidate sites (best layer <= 1,000 m)", cmap="Greys")

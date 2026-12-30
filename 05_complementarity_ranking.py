@@ -24,7 +24,7 @@ cube = hc.load_monthly_cube(cfg)
 S = hc.Series(cfg, grid)
 ns, hpy, years = cube["nsteps"], cfg["analysis"]["hours_per_year"], cfg.years()
 H = np.array(cfg["analysis"]["target_heights_m"])
-hs = int(cfg["analysis"]["series_heights_m"][0])
+hs = cfg.series_height()
 rk = cfg["ranking"]
 step_h = 24.0 / len(cfg["era5"]["hours"])
 nper = len(cfg["era5"]["hours"])
@@ -43,7 +43,7 @@ def anomaly(cf, tm, hour=True):
     return out
 
 
-# ============================================ correlation against distance (Fig. 10a) ==
+# ========================================================= correlation against distance ==
 elig = grid.eligible.ravel()[S.cells]
 jj, ii = np.unravel_index(S.cells, grid.LAT.shape)
 pick = np.where(elig & (jj % 2 == 0) & (ii % 2 == 0))[0]           # every second cell
@@ -155,7 +155,7 @@ for label, alpha in (("informed", rk["dirichlet_concentration"] * w0), ("agnosti
     df[f"p_top5pct_{label}"] = (ranks <= top).mean(0)
 
 # descriptors at the series height (not used in the score)
-dz = np.load(cfg.path("cache_dir") / "diurnal.npz")
+dz = np.load(cfg.path("cache_dir") / f"diurnal_{hs}m.npz")
 relf = xr.open_dataset(cfg.out("fields", "reliability.nc"))
 dirs = np.array(["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"])
 df[f"night_energy_share_{hs}m"] = dz["night_energy_share"].ravel()[idx]

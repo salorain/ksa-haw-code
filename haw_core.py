@@ -43,6 +43,13 @@ class Config(dict):
         return [(y, m) for y in range(y0, y1 + 1) for m in range(1, 13)
                 if (y0, m0) <= (y, m) <= (y1, m1)]
 
+    def tag(self):
+        return f"{self['period']['start']}_{self['period']['end']}"
+
+    def series_height(self):
+        """Height (m) of the 3-hourly analyses: the first entry of series_heights_m."""
+        return int(self["analysis"]["series_heights_m"][0])
+
     def years(self):
         return np.array(sorted({y for y, _ in self.months()}))
 
@@ -249,7 +256,7 @@ class Grid:
         self.lsm, self.sdor = inv.lsm.values, inv.sdor.values
         self.elev = inv.zs.values / G
         lf = cfg["screening"]["min_land_fraction"]
-        self.eligible = (self.frac >= lf) & (self.lsm >= 0.5)
+        self.eligible = (self.frac >= lf) & (self.lsm >= lf)
         regs = ksa_regions(cfg)
         self.region_names = [n for n, _ in regs]
         reg = np.full(self.LAT.shape, "", dtype=object)
@@ -375,11 +382,11 @@ def load_monthly_cube(cfg):
     """Monthly fields at all heights from the monthly statistics, cached as .npz:
     cf (speed only), cf_rho (density-corrected), ws, wpd, rho, avail (fraction of time
     with cut-in <= v < cut-out), with nsteps, year and month per file."""
-    cache = cfg.path("cache_dir") / "monthly_cube.npz"
-    if cache.exists():
-        return dict(np.load(cache))
     mm = cfg.months()
     ref = cfg["analysis"]["reference_curve"]
+    cache = cfg.path("cache_dir") / f"monthly_cube_{cfg.tag()}_{ref}.npz"      # one cache per period and curve
+    if cache.exists():
+        return dict(np.load(cache))
     keys = ("cf", "cf_rho", "ws", "wpd", "rho", "avail")
     cube, nsteps = {k: [] for k in keys}, []
     for y, m in mm:
@@ -437,33 +444,33 @@ class Series:
         cd = cfg.path("cache_dir")
         cd.mkdir(parents=True, exist_ok=True)
         self.cells = np.where(grid.inside.ravel())[0]                     # flat (lat, lon) index
-        if not (cd / "series_time.npy").exists():
-            self._build(cfg, cd)
-        self.ws_raw = np.load(cd / "series_ws.npy", mmap_mode="r")
-        self.rho_raw = np.load(cd / "series_rho.npy", mmap_mode="r")
-        self.time = np.load(cd / "series_time.npy").astype("datetime64[s]")
+        f = {k: cd / f"series_{k}_{cfg.series_height()}m_{cfg.tag()}.npy" for k in ("ws", "rho", "time")}
+        if not f["time"].exists():                                        # one cache per height and period
+            self._build(cfg, f)
+        self.ws_raw = np.load(f["ws"], mmap_mode="r")
+        self.rho_raw = np.load(f["rho"], mmap_mode="r")
+        self.time = np.load(f["time"]).astype("datetime64[s]")
         self.lat, self.lon = grid.LAT.ravel()[self.cells], grid.LON.ravel()[self.cells]
         self.ref = cfg.ref()
 
-    def _build(self, cfg, cd):
+    def _build(self, cfg, out):
         files = [cfg.series_file(y, m) for y, m in cfg.months()]
         sizes = [xr.open_dataset(f).sizes["time"] for f in files]
         nt, nc = int(sum(sizes)), self.cells.size
-        ws = np.lib.format.open_memmap(cd / "series_ws.npy", "w+", np.uint16, (nt, nc))
-        rho = np.lib.format.open_memmap(cd / "series_rho.npy", "w+", np.uint16, (nt, nc))
+        ws = np.lib.format.open_memmap(out["ws"], "w+", np.uint16, (nt, nc))
+        rho = np.lib.format.open_memmap(out["rho"], "w+", np.uint16, (nt, nc))
         tt = np.empty(nt, "datetime64[s]")
         o = 0
         for f, n in zip(files, sizes):
             with xr.open_dataset(f) as d:
-                u = d["u"].values[:, 0].reshape(n, -1)[:, self.cells]
-                v = d["v"].values[:, 0].reshape(n, -1)[:, self.cells]
-                r = d["rho"].values[:, 0].reshape(n, -1)[:, self.cells]
+                u, v, r = (d[k].sel(height=cfg.series_height()).values.reshape(n, -1)[:, self.cells]
+                           for k in ("u", "v", "rho"))
                 ws[o:o + n] = np.round(np.hypot(u, v) * 100).astype(np.uint16)
                 rho[o:o + n] = np.round(r * 2e4).astype(np.uint16)
                 tt[o:o + n] = d["time"].values.astype("datetime64[s]")
             o += n
         ws.flush(), rho.flush()
-        np.save(cd / "series_time.npy", tt.astype(np.int64))
+        np.save(out["time"], tt.astype(np.int64))
 
     def col(self, flat_index):
         return int(np.where(self.cells == flat_index)[0][0])

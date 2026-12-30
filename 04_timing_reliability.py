@@ -21,7 +21,7 @@ grid = hc.Grid(cfg)
 cube = hc.load_monthly_cube(cfg)
 ns, hpy, years = cube["nsteps"], cfg["analysis"]["hours_per_year"], cfg.years()
 H = np.array(cfg["analysis"]["target_heights_m"])
-hs = int(cfg["analysis"]["series_heights_m"][0])
+hs = cfg.series_height()
 off = int(cfg["domain"]["local_utc_offset_h"])
 SUM = [m - 1 for m in cfg["screening"]["summer_months"]]
 DJF = [11, 0, 1]
@@ -62,9 +62,7 @@ dir_e = np.zeros((16, nc))
 for y, m in cfg.months():
     with xr.open_dataset(cfg.series_file(y, m)) as d:
         n = d.sizes["time"]
-        u = d["u"].values[:, 0].reshape(n, -1)[:, cells].astype(np.float32)
-        v = d["v"].values[:, 0].reshape(n, -1)[:, cells].astype(np.float32)
-        rho = d["rho"].values[:, 0].reshape(n, -1)[:, cells].astype(np.float32)
+        u, v, rho = (d[k].sel(height=hs).values.reshape(n, -1)[:, cells].astype(np.float32) for k in ("u", "v", "rho"))
         tt = d["time"].values.astype("datetime64[s]")
     cfr = hc.normalized_power(np.hypot(u, v) * np.cbrt(rho / hc.RHO_STD), ref["cut_in"], ref["rated"], ref["cut_out"])
     k3 = ((tt - tt.astype("datetime64[D]")).astype(int) // 3600 // 3).astype(int)    # UTC hour / 3
@@ -89,7 +87,7 @@ def to_grid(x):
 
 mh = to_grid(d_cf / d_n[..., None])                         # (12, 8, lat, lon)
 night_e, night_t = to_grid(e_night / e_all), to_grid(n_night / n_all)
-np.savez(cfg.path("cache_dir") / "diurnal.npz", night_energy_share=night_e, dir_energy=to_grid(dir_e))
+np.savez(cfg.path("cache_dir") / f"diurnal_{hs}m.npz", night_energy_share=night_e, dir_energy=to_grid(dir_e))
 local = (np.arange(8) * 3 + off) % 24
 order = np.argsort(local)
 kmh = grid.kmean(np.nan_to_num(mh))

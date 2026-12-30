@@ -32,7 +32,7 @@ mean_t = acc["s_t"] / n - 273.15
 mws = acc["s_ws"] / n
 k_w, c_w = hc.weibull_from_moments(mws, np.sqrt(np.maximum(acc["s_ws2"] / n - mws ** 2, 0.0)))
 
-# ---- Kingdom profile (Table 2) ------------------------------------------------------
+# ---- national profile ------------------------------------------------------------------
 rows = []
 for i, h in enumerate(H):
     qn = grid.kquant(flh_n[i], [0.05, 0.5, 0.95])
@@ -51,7 +51,7 @@ for i, h in enumerate(H):
 prof = pd.DataFrame(rows)
 prof.to_csv(tab("profile_kingdom"), index=False)
 
-# ---- regional profiles (Figure 5a) ----------------------------------------------------
+# ---- regional profiles ----------------------------------------------------
 rr = []
 for name in grid.region_names:
     s = (grid.region == name) & grid.inside
@@ -61,7 +61,7 @@ for name in grid.region_names:
                        **{f"h{h}": (f[i][s] * a).sum() / a.sum() for i, h in enumerate(H)}))
 pd.DataFrame(rr).to_csv(tab("profile_regions"), index=False)
 
-# ---- supply curves and threshold screening (Figure 6, Table 3) ----------------------------
+# ---- supply curves and threshold screening ----------------------------
 ex = pd.DataFrame([dict(variant=var, height_m=h, threshold_h=t,
                         pct_area=100 * grid.w[f[i] >= t].sum(), area_km2=grid.area[f[i] >= t].sum())
                    for var, f in (("nominal", flh_n), ("corrected", flh_c))
@@ -71,7 +71,7 @@ scr = ex[ex.threshold_h.isin([2000, 3000, 4000])].pivot_table(
     index=["variant", "height_m"], columns="threshold_h", values="pct_area").reset_index()
 scr.to_csv(tab("threshold_screening"), index=False)
 
-# ---- lowest layer that reaches a yield target (Figure 7, Table 4) ---------------------------
+# ---- lowest layer that reaches a yield target ---------------------------
 req, req_rows = {}, []
 for t in cfg["screening"]["yield_targets_h"]:
     ok = flh_c >= t
@@ -101,7 +101,7 @@ for cap in cfg["screening"]["operating_ceilings_m"]:
     fields[f"best_height_cap{cap}"] = (("latitude", "longitude"), H[b].astype(float))
 pd.DataFrame(best_rows).to_csv(tab("optimal_layer"), index=False)
 
-# ---- power-curve sensitivity (Table 10) and rated-speed sweep ---------------------------------
+# ---- power-curve sensitivity and rated-speed sweep ---------------------------------
 curves = list(coords["curve"])
 pc = []
 for ic, cname in enumerate(curves):

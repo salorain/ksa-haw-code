@@ -29,7 +29,7 @@ era5:
 
 analysis:
   target_heights_m: [500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]
-  series_heights_m: [1000]          # 3-hourly series kept for timing, spells and portfolios
+  series_heights_m: [1000]          # 3-hourly series to keep; steps 4 and 5 use the FIRST height
   extrap_limit_m: 200               # maximum short extrapolation below the lowest level above ground
   hist_bin_width: 0.5               # m s-1, wind-speed histogram (any power curve can be re-run later)
   hist_max: 50.0                    # m s-1, last bin is open-ended

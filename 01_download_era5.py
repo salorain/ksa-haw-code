@@ -4,7 +4,7 @@ Pressure-level fields (z, t, r, u, v) on 19 levels, 3-hourly, for the Saudi box,
 one request per variable and month (the CDS refuses larger requests), plus the
 invariant fields (surface geopotential, land-sea mask, sub-grid orography).
 
-Requires a CDS account, the ERA5 licence accepted on the dataset pages, and
+Requires a CDS account, the ERA5 license accepted on the dataset pages, and
 ~/.cdsapirc with:
     url: https://cds.climate.copernicus.eu/api
     key: <personal access token>

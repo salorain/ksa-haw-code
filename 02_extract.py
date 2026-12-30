@@ -24,7 +24,19 @@ def open_raw_month(cfg, y, m):
     files = hc.raw_files(cfg, y, m)
     if not files:
         raise FileNotFoundError(f"no raw files for {y}-{m:02d}")
-    return xr.merge([hc.standardize(xr.open_dataset(f)) for f in files], compat="override", join="exact")
+    ds = xr.merge([hc.standardize(xr.open_dataset(f)) for f in files], compat="override", join="exact")
+    missing = {"z", "t", "r", "u", "v"} - set(ds.data_vars)
+    if missing:
+        raise FileNotFoundError(f"{y}-{m:02d}: variables {sorted(missing)} not downloaded yet")
+    return ds
+
+
+def write_atomic(ds, path, encoding):
+    """Write under a temporary name first, so that an interrupted run leaves no half-written month."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    ds.to_netcdf(tmp, encoding=encoding, engine="netcdf4", format="NETCDF4")
+    tmp.replace(path)
 
 
 def extract_month(cfg, y, m, inv):
@@ -95,20 +107,16 @@ def extract_month(cfg, y, m, inv):
     st.attrs.update(year=y, month=m, n_times=int(nt), hist_bin_width=bw,
                     reference_curve=a["reference_curve"], source="ERA5 (C3S/ECMWF)",
                     **{f"n_{k}": v for k, v in diag.items()})
-    p = cfg.stats_file(y, m)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    st.to_netcdf(p, encoding={k: {"zlib": True, "complevel": 4} for k in st.data_vars})
 
-    if i_se:
+    if i_se:                                                             # series first: the statistics file marks
         sd = xr.Dataset({k: (("time", "height", "latitude", "longitude"), np.concatenate(series[k]))
                          for k in SERIES_ENC},
                         coords={"time": ds.time.values, "height": s_heights,
                                 "latitude": ds.latitude.values, "longitude": ds.longitude.values})
         enc = {k: dict(scale_factor=s, add_offset=o, dtype="int16", _FillValue=-32768, zlib=True)
                for k, (s, o) in SERIES_ENC.items()}
-        p = cfg.series_file(y, m)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        sd.to_netcdf(p, encoding=enc)
+        write_atomic(sd, cfg.series_file(y, m), enc)                     # the month as finished (steps 1 and 2 skip it)
+    write_atomic(st, cfg.stats_file(y, m), {k: {"zlib": True, "complevel": 4} for k in st.data_vars})
     ds.close()
     if cfg["era5"].get("delete_raw_after_extraction", False):
         for f in hc.raw_files(cfg, y, m):
@@ -129,4 +137,7 @@ if __name__ == "__main__":
     todo = cfg.months() if a.year == "all" else [(int(a.year), a.month)]
     for y, m in todo:
         if hc.raw_files(cfg, y, m) and not cfg.stats_file(y, m).exists():
-            extract_month(cfg, y, m, inv)
+            try:
+                extract_month(cfg, y, m, inv)
+            except FileNotFoundError as exc:                             # incomplete download
+                print("skipped:", exc)
